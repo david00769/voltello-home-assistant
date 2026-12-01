@@ -1,4 +1,8 @@
-"""Diagnostics download: polling state and the last control log, with identifiers redacted."""
+"""The "Download diagnostics" file: the polling state and the last control log.
+
+Everything that identifies the customer or the site is removed: the API key, customer id,
+service point, endpoint and contract ids, metering identifier and address.
+"""
 
 from __future__ import annotations
 
@@ -22,12 +26,14 @@ REDACT = {
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: VexConfigEntry) -> dict[str, Any]:
+    """Build the diagnostics file for one entry, with the identifying fields redacted."""
     coordinator = entry.runtime_data
     return async_redact_data({
         "entry": {"data": dict(entry.data), "options": dict(entry.options)},
         "poll": {"last_call": coordinator.poll.last_call, "last_success": coordinator.poll.last_success,
                  "failures": coordinator.poll.failures, "fresh": coordinator.fresh},
-        # Allowlist: only the control log leaves; the rest of the answer (address, NMI, ...) never.
+        # Only the control log is included. The rest of VE-X's answer, which holds the site's
+        # address and metering identifier, never leaves Home Assistant.
         "control_log": ((coordinator.last_detail or {}).get("data") or {}).get("controlLogInfo"),
         "seen_contracts": coordinator.seen_contracts,
     }, REDACT | {"seen_contracts"})

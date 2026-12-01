@@ -1,10 +1,16 @@
-"""When to call VE-X: the one polling rule (pure, no Home Assistant imports).
+"""The polling rule: decides when the next call to VE-X is due.
 
-* Daylight only (sun above the horizon, or PV above DAYLIGHT_PV_W when the sun is unknown).
-* One call per CYCLE_S; one per QUIET_S while the feed-in price is above
-  QUIET_FEED_IN_ABOVE (nothing to curtail then).
-* After FAILURES_BEFORE_PAUSE failures in a row, one call per PAUSE_S until one succeeds.
-Ceiling: 12 calls an hour; none overnight, except an install's very first read.
+This module has no Home Assistant imports, so the rule can be tested on its own.
+
+- Calls are made only in daylight: when the sun is above the horizon, or when the optional
+  PV sensor reads more than DAYLIGHT_PV_W.
+- In daylight, one call every CYCLE_S seconds, or every QUIET_S seconds while the feed-in
+  price is above QUIET_FEED_IN_ABOVE (there is nothing to curtail then).
+- After FAILURES_BEFORE_PAUSE failed calls in a row, one call every PAUSE_S seconds until a
+  call succeeds.
+
+So there are never more than twelve calls an hour, and none overnight, except the very first
+call after the integration is added.
 """
 
 from __future__ import annotations
@@ -16,12 +22,15 @@ from .const import CYCLE_S, DAYLIGHT_PV_W, FAILURES_BEFORE_PAUSE, PAUSE_S, QUIET
 
 @dataclass(frozen=True)
 class PollState:
+    """What the rule needs to remember between calls. It is saved, so it survives restarts."""
+
     last_call: float | None = None      # epoch seconds of the last call, good or bad
     last_success: float | None = None   # epoch seconds of the last good read
     failures: int = 0                   # consecutive failed calls
 
 
 def is_daylight(sun_state: str | None, pv_w: float | None) -> bool:
+    """True when the sun is above the horizon, or the PV sensor reads more than DAYLIGHT_PV_W."""
     if sun_state == "above_horizon":
         return True
     if pv_w is not None and pv_w > DAYLIGHT_PV_W:
@@ -30,6 +39,7 @@ def is_daylight(sun_state: str | None, pv_w: float | None) -> bool:
 
 
 def interval_s(state: PollState, feed_in: float | None) -> int:
+    """The seconds to wait between daylight calls, given recent failures and the feed-in price."""
     if state.failures >= FAILURES_BEFORE_PAUSE:
         return PAUSE_S
     if feed_in is not None and feed_in > QUIET_FEED_IN_ABOVE:
@@ -40,13 +50,15 @@ def interval_s(state: PollState, feed_in: float | None) -> int:
 def due(state: PollState, now: float, daylight: bool, feed_in: float | None) -> bool:
     """Whether a call should be made now."""
     if state.last_call is None:
-        return True    # the first read ever, at any hour: a new install shows its state at once
+        # The very first call is made at any hour, so a new installation shows its state at once.
+        return True
     if not daylight:
         return False
     return now - state.last_call >= interval_s(state, feed_in)
 
 
 def after_call(state: PollState, now: float, ok: bool) -> PollState:
+    """The state to remember after a call: a success clears the failure count."""
     if ok:
         return PollState(last_call=now, last_success=now, failures=0)
     return PollState(last_call=now, last_success=state.last_success, failures=state.failures + 1)

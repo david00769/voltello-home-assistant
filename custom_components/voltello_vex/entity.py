@@ -1,4 +1,8 @@
-"""Base entity: one device per service point; unavailable once the last good read is stale."""
+"""The shared base for this integration's entities.
+
+Every entity belongs to one device per service point, and becomes unavailable once the last
+good read from VE-X is more than 20 minutes old.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +14,8 @@ from .coordinator import VexCoordinator
 
 
 class VexEntity(CoordinatorEntity[VexCoordinator]):
+    """An entity of this integration. `key` gives both its unique id suffix and its name."""
+
     _attr_has_entity_name = True
 
     def __init__(self, coordinator: VexCoordinator, key: str) -> None:
@@ -26,4 +32,5 @@ class VexEntity(CoordinatorEntity[VexCoordinator]):
 
     @property
     def available(self) -> bool:
+        """Available only while there is a control state that is still fresh."""
         return self.coordinator.fresh and self.coordinator.data is not None

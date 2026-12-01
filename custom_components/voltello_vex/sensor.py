@@ -1,4 +1,4 @@
-"""Sensors: the inverter and battery commands Voltello has in force."""
+"""Sensors: the inverter and battery commands Voltello has in force, and two diagnostics."""
 
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ from .entity import VexEntity
 
 @dataclass(frozen=True, kw_only=True)
 class VexSensorDescription(SensorEntityDescription):
+    """A sensor description plus the function that reads its value from the control state."""
+
     value: Callable[[ControlState], object]
 
 
@@ -25,7 +27,8 @@ POWER = {"native_unit_of_measurement": UnitOfPower.KILO_WATT, "device_class": Se
 
 SENSORS = [
     VexSensorDescription(key="allowed_export", value=lambda s: s.allowed_export_kw, **POWER),
-    # VE-X sign: negative is generation. The output when the command in force was issued.
+    # The inverter's output at the moment the current command was issued. VE-X counts
+    # generation as negative.
     VexSensorDescription(key="inverter_current_power", value=lambda s: s.inverter_current_power_kw, **POWER),
     VexSensorDescription(key="inverter_power_setpoint", value=lambda s: s.inverter_power_setpoint_kw, **POWER),
     VexSensorDescription(key="battery_mode", value=lambda s: s.battery_mode),
@@ -41,6 +44,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: VexConfigEntry, add: Add
 
 
 class VexSensor(VexEntity, SensorEntity):
+    """A sensor whose value comes straight from the control state."""
+
     entity_description: VexSensorDescription
 
     def __init__(self, coordinator, description: VexSensorDescription) -> None:
@@ -53,8 +58,11 @@ class VexSensor(VexEntity, SensorEntity):
 
 
 class VexDetail(VexEntity, SensorEntity):
-    """The raw control log: state = when the inverter command in force was issued; the
-    `endPoints` attribute is exactly what VE-X sent (the archive keeps this shape)."""
+    """The raw control log.
+
+    The state is the time the current inverter command was issued. The `endPoints` attribute
+    holds the control log exactly as VE-X sent it, so that recorded history keeps its shape.
+    """
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
@@ -73,7 +81,11 @@ class VexDetail(VexEntity, SensorEntity):
 
 
 class VexFailures(VexEntity, SensorEntity):
-    """Consecutive failed VE-X calls (3 or more: one call an hour until one succeeds)."""
+    """How many calls to VE-X have failed in a row.
+
+    At three or more, the integration calls VE-X only once an hour until a call succeeds. The
+    sensor stays available when the other entities are not.
+    """
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_state_class = SensorStateClass.MEASUREMENT

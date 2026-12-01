@@ -1,8 +1,9 @@
-"""A read-only VE-X (Village Energy) customer API client.
+"""A read-only client for Village Energy's VE-X customer API.
 
-Every call is a GET with the `apiKey` header, sent with exactly that name (VE-X once
-matched it case-sensitively; aiohttp keeps the case). Paths and the security context
-follow Village's public OpenAPI ("Customer Authorisation" endpoints).
+Every call is an HTTP GET that carries the API key in a header named exactly `apiKey`. The
+exact capitalisation matters: VE-X once compared the header name case-sensitively, and
+aiohttp sends the name as written. The paths and the "security context" segment follow
+Village Energy's published OpenAPI description (its "Customer Authorisation" endpoints).
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ class VexAuthError(VexError):
 
 
 class VexClient:
+    """The three calls this integration needs: list service points, list equipment, read detail."""
+
     def __init__(self, session: aiohttp.ClientSession, base_url: str, api_key: str, customer_id: str) -> None:
         self._session = session
         self._base = base_url.rstrip("/")
@@ -30,6 +33,7 @@ class VexClient:
         self._customer_id = customer_id
 
     async def _get(self, path: str, params: dict[str, str]) -> dict[str, Any]:
+        """Make one GET request and return the decoded JSON, or raise VexError or VexAuthError."""
         try:
             async with self._session.get(
                 self._base + path, params=params, headers={"apiKey": self._key, "Accept": "*/*"},
@@ -44,14 +48,16 @@ class VexClient:
             raise VexError(str(err) or type(err).__name__) from err
 
     async def service_points(self) -> dict[str, Any]:
+        """List the customer's service points (sites). Used during setup."""
         return await self._get(f"/get/customer/energy/electricity/servicepoints/{self._ctx}",
                                {"customerId": self._customer_id})
 
     async def der(self, service_point_id: str) -> dict[str, Any]:
+        """List a site's equipment (inverter, battery, meter). Used during setup."""
         return await self._get(f"/get/customer/energy/electricity/servicepoints/{service_point_id}/der/{self._ctx}",
                                {"servicePointId": service_point_id})
 
     async def detail(self, service_point_id: str) -> dict[str, Any]:
-        """Service-point detail with the control log (the polled call)."""
+        """Read a site's detail, including its control log. This is the call made while polling."""
         return await self._get(f"/get/customer/energy/electricity/servicepoints/{service_point_id}/{self._ctx}",
                                {"servicePointId": service_point_id, "includeControlLogInfo": "true"})

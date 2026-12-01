@@ -1,4 +1,5 @@
-"""Binary sensors: export control, curtailment, and whether VE-X has gone quiet."""
+"""Binary sensors: whether export is limited, whether solar is curtailed, and whether VE-X
+has stopped answering."""
 
 from __future__ import annotations
 
@@ -19,7 +20,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: VexConfigEntry, add: Add
 
 
 class ExportControlActive(VexEntity, BinarySensorEntity):
-    """Voltello holds export to a limit (enableExportControl and a numeric exportPSetPoint)."""
+    """On while Voltello limits export, whichever plan set the limit.
+
+    By Village Energy's rule, that is when the inverter command has `enableExportControl` true
+    and a numeric `exportPSetPoint`.
+    """
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "export_control_active")
@@ -30,10 +35,10 @@ class ExportControlActive(VexEntity, BinarySensorEntity):
 
 
 class CurtailmentActive(VexEntity, BinarySensorEntity):
-    """The panels produce less than they could: an export limit set by the solar plan.
+    """On while the solar plan has set an export limit, so the panels produce less than they could.
 
-    The solar plan's contract is the "curtailment contract" option (chosen from the ones
-    seen in the log); without it, any export limit counts.
+    The solar plan is the contract chosen in the options. If none is chosen, any export limit
+    counts. The attributes give the contract that set the limit and the allowed export in kW.
     """
 
     def __init__(self, coordinator) -> None:
@@ -52,7 +57,11 @@ class CurtailmentActive(VexEntity, BinarySensorEntity):
 
 
 class VexStale(VexEntity, BinarySensorEntity):
-    """On in daylight when the last good read is over 20 min old; off at night by design."""
+    """On during daylight when the last good read is more than 20 minutes old.
+
+    It is off at night by design, because no calls are made then. It stays available when the
+    other entities are not, so automations can rely on it.
+    """
 
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
     _attr_entity_category = EntityCategory.DIAGNOSTIC

@@ -1,4 +1,9 @@
-"""Config flow: the API key and customer id once; everything else is discovered."""
+"""The setup, re-authentication and options screens.
+
+The user enters the API key and customer id once. The integration discovers everything else:
+the service point (or asks the user to choose one if there are several) and the site's
+inverter, battery and meter.
+"""
 
 from __future__ import annotations
 
@@ -30,7 +35,12 @@ USER_SCHEMA = vol.Schema({
 
 
 def base_url_ok(url: str) -> bool:
-    """https only: the API key travels in a header. Plain http only to this machine (testing)."""
+    """Whether a base URL is acceptable.
+
+    Only https addresses are accepted, because the API key is sent with every request. Plain
+    http is allowed only for an address on this machine, which the tests use for a fake
+    server.
+    """
     try:
         parts = urlparse(url)
         host = parts.hostname
@@ -42,6 +52,8 @@ def base_url_ok(url: str) -> bool:
 
 
 class VoltelloVexConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Setting up a site, and asking for a new key when VE-X keeps refusing the old one."""
+
     VERSION = 1
 
     def __init__(self) -> None:
@@ -52,6 +64,7 @@ class VoltelloVexConfigFlow(ConfigFlow, domain=DOMAIN):
         return VexClient(async_get_clientsession(self.hass), data[CONF_BASE_URL], data[CONF_API_KEY], data[CONF_CUSTOMER_ID])
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Ask for the key and customer id, then find the customer's service points."""
         errors: dict[str, str] = {}
         if user_input is not None:
             user_input = {**user_input, CONF_BASE_URL: user_input[CONF_BASE_URL].strip()}
@@ -76,6 +89,7 @@ class VoltelloVexConfigFlow(ConfigFlow, domain=DOMAIN):
                                     errors=errors)
 
     async def async_step_service_point(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Ask which site to add, when the customer has more than one."""
         if user_input is not None:
             return await self._finish(user_input[CONF_SERVICE_POINT_ID])
         return self.async_show_form(step_id="service_point", data_schema=vol.Schema({
@@ -83,6 +97,7 @@ class VoltelloVexConfigFlow(ConfigFlow, domain=DOMAIN):
         }))
 
     async def _finish(self, service_point_id: str) -> ConfigFlowResult:
+        """Find the site's equipment, check its control log can be read, and create the entry."""
         await self.async_set_unique_id(service_point_id)
         self._abort_if_unique_id_configured()
         try:
@@ -90,8 +105,9 @@ class VoltelloVexConfigFlow(ConfigFlow, domain=DOMAIN):
             found = endpoints(await client.der(service_point_id))
             if not found.inverter:
                 return self.async_abort(reason="no_inverter")
-            # The polled call must work too: a key allowed the listing but not the control
-            # log would otherwise create an entry that only ever asks to re-authenticate.
+            # Check that the call made while polling works too. A key that can list sites but
+            # cannot read the control log would otherwise create an entry that does nothing
+            # but ask for a new key.
             if not has_control_log(await client.detail(service_point_id)):
                 return self.async_abort(reason="no_control_log")
         except VexAuthError:
@@ -104,9 +120,11 @@ class VoltelloVexConfigFlow(ConfigFlow, domain=DOMAIN):
         })
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
+        """Start re-authentication after repeated refusals of the stored key."""
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Ask for a new key and check that it can still read this site."""
         entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -134,8 +152,12 @@ class VoltelloVexConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class VoltelloVexOptionsFlow(OptionsFlow):
-    """Optional: a feed-in price and a PV power sensor (polling), and the solar plan's
-    contract (curtailment), chosen from the contracts seen in the control log."""
+    """The optional settings.
+
+    A feed-in price sensor and a PV power sensor adjust when VE-X is called. The solar plan's
+    contract, chosen from the contracts seen in the control log, decides which export limits
+    count as curtailment.
+    """
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:

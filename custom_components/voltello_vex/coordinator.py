@@ -1,4 +1,9 @@
-"""The coordinator: wakes every minute, calls VE-X only when the polling rule says so."""
+"""The coordinator: wakes every minute and calls VE-X only when the polling rule says so.
+
+It keeps the latest control state for the entities, remembers the polling state across
+restarts, and handles failures: an ordinary failure keeps the last good state, and only
+repeated refusals of the API key ask the user for a new one.
+"""
 
 from __future__ import annotations
 
@@ -30,6 +35,7 @@ def _now() -> float:
 
 
 def _float_state(hass: HomeAssistant, entity_id: str | None) -> float | None:
+    """The numeric state of an optional entity, or None if it is unset, missing or not a number."""
     if not entity_id:
         return None
     state = hass.states.get(entity_id)
@@ -40,7 +46,7 @@ def _float_state(hass: HomeAssistant, entity_id: str | None) -> float | None:
 
 
 class VexCoordinator(DataUpdateCoordinator[ControlState | None]):
-    """Holds the latest control state; `fresh` says whether entities may show it."""
+    """Holds the latest control state. `fresh` says whether the entities may still show it."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: VexClient) -> None:
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=timedelta(seconds=TICK_S), config_entry=entry)
@@ -49,33 +55,39 @@ class VexCoordinator(DataUpdateCoordinator[ControlState | None]):
         self.poll = policy.PollState()
         self.last_detail: dict[str, Any] | None = None
         self.seen_contracts: list[str] = []
-        self.refusals = 0   # 401/403 answers in a row
-        # The last call survives restarts and reloads, so they never add a call (the ceiling).
+        self.refusals = 0   # How many 401 or 403 answers in a row.
+        # The time of the last call is saved, so restarting Home Assistant or reloading the
+        # entry never causes an extra call, and the limit of twelve calls an hour holds.
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
 
     async def async_load_poll_state(self) -> None:
+        """Restore the saved polling state, the contracts seen, and the last good control log."""
         saved = await self._store.async_load() or {}
         self.poll = policy.PollState(last_call=saved.get("last_call"), last_success=saved.get("last_success"),
                                      failures=int(saved.get("failures", 0)))
         self.seen_contracts = list(saved.get("seen_contracts", []))
-        # The last good control log comes back too, so a restart inside the 20-minute window
-        # shows it at once instead of leaving the entities unavailable until the next call.
+        # The last good control log is restored as well, so that after a restart within the
+        # 20-minute window the entities show it straight away, instead of staying
+        # unavailable until the next call.
         saved_log = saved.get("control_log")
         if self.poll.last_success is not None and has_control_log(saved_log):
             self.last_detail = saved_log
             self.data = summarize(saved_log, self.entry.data.get(CONF_INVERTER_ID), self.entry.data.get(CONF_BATTERY_ID))
 
     def _remember(self) -> None:
+        """Save the polling state (written one second later, so bursts of changes are merged)."""
         self._store.async_delay_save(lambda: {
             "last_call": self.poll.last_call, "last_success": self.poll.last_success, "failures": self.poll.failures,
             "seen_contracts": self.seen_contracts,
-            # Only the control log is kept (the part summarize reads), never the rest of the answer.
+            # Only the control log is saved, never the rest of the answer, which includes the
+            # site's address and metering identifier.
             "control_log": {"data": {"controlLogInfo": ((self.last_detail or {}).get("data") or {}).get("controlLogInfo")}}
             if self.last_detail else None,
         }, 1)
 
     @property
     def fresh(self) -> bool:
+        """True while the last good read is no more than STALE_S seconds old."""
         last = self.poll.last_success
         return last is not None and _now() - last <= STALE_S
 
@@ -87,10 +99,13 @@ class VexCoordinator(DataUpdateCoordinator[ControlState | None]):
         return daylight, _float_state(self.hass, options.get(CONF_FEED_IN_ENTITY))
 
     async def _async_update_data(self) -> ControlState | None:
+        """Called every minute by Home Assistant. Makes a VE-X call only when one is due."""
         now = _now()
         daylight, feed_in = self.daylight_and_feed_in()
         if not policy.due(self.poll, now, daylight, feed_in):
-            return self.data   # nothing due: keep the last state (entities go stale on their own)
+            # No call is due. Keep the last state; the entities mark themselves unavailable once
+            # it is older than STALE_S.
+            return self.data
         try:
             detail = await self.client.detail(self.entry.data[CONF_SERVICE_POINT_ID])
             if not has_control_log(detail):
@@ -109,8 +124,10 @@ class VexCoordinator(DataUpdateCoordinator[ControlState | None]):
             self.poll = policy.after_call(self.poll, now, ok=False)
             self._remember()
             self.refusals = 0
-            # Logged once as it goes, so the reason survives in the log (HA's pattern for an
-            # unavailable service); later failures in the same run only at debug.
+            # The first failure is logged as a warning, so its reason stays in the log, and the
+            # move to hourly calls is logged once more. Later failures in the same run are
+            # logged only at debug level, so a long outage does not flood the log. This
+            # follows Home Assistant's guidance for an unavailable service.
             if self.poll.failures == 1:
                 _LOGGER.warning("VE-X call failed: %s", err)
             elif self.poll.failures == policy.FAILURES_BEFORE_PAUSE:

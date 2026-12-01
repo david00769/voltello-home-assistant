@@ -3,55 +3,56 @@
     "step": {
       "user": {
         "title": "Voltello (VE-X)",
-        "description": "Read-only access to the control state your Voltello plans apply (export limits, battery mode). Create an API key in the Voltello app: Menu, Manage Access, API Access. Village Energy support can tell you your customer id; the app does not show it.",
+        "description": "Read-only access to the commands your Voltello plans apply, such as export limits and the battery mode. Create an API key in the Voltello app under Menu, Manage Access, API Access. The app does not show your customer id; Village Energy support can tell you what it is.",
         "data": {
           "api_key": "API key",
           "customer_id": "Customer id",
           "base_url": "API base URL"
         },
         "data_description": {
-          "base_url": "Leave as is unless Village gave you another address."
+          "base_url": "Leave this as it is unless Village Energy has given you a different address."
         }
       },
       "service_point": {
         "title": "Choose a site",
         "data": {
           "service_point_id": "Service point"
-        }
+        },
+        "description": "This account has more than one site. Choose the one to add; you can add the others afterwards."
       },
       "reauth_confirm": {
         "title": "New Voltello API key",
-        "description": "VE-X refused the stored key. Enter a new one from the Voltello app.",
+        "description": "VE-X has refused the stored API key three times in a row. Create a new key in the Voltello app (Menu, Manage Access, API Access) and enter it here.",
         "data": {
           "api_key": "API key"
         }
       }
     },
     "error": {
-      "invalid_auth": "VE-X refused the key or customer id (401/403). Check both; Village may need to enable API read access on your account.",
-      "cannot_connect": "Could not reach VE-X. Check the base URL and your connection.",
-      "no_service_points": "This customer has no service points.",
-      "wrong_account": "This key belongs to an account without this site.",
-      "invalid_url": "Use an https:// address (the API key is sent with every request)."
+      "invalid_auth": "VE-X refused the API key or customer id (HTTP 401 or 403). Check both. If they are correct, Village Energy may need to enable API read access on your account.",
+      "cannot_connect": "Could not reach VE-X. Check the API base URL and your internet connection.",
+      "no_service_points": "This customer account has no service points (sites).",
+      "wrong_account": "This API key belongs to an account that does not include this site.",
+      "invalid_url": "Use an address starting with https://, because the API key is sent with every request."
     },
     "abort": {
       "already_configured": "This Voltello site is already set up.",
-      "invalid_auth": "VE-X refused the key or customer id.",
+      "invalid_auth": "VE-X refused the API key or customer id.",
       "cannot_connect": "Could not reach VE-X.",
-      "no_inverter": "No controllable inverter was found at this site.",
-      "reauth_successful": "The new key works.",
-      "no_control_log": "VE-X answered without a control log for this site. Village may need to enable API read access."
+      "no_inverter": "No inverter that Voltello controls was found at this site.",
+      "reauth_successful": "The new API key works.",
+      "no_control_log": "VE-X accepted the key but did not return a control log for this site. Village Energy may need to enable API read access on your account."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Polling",
-        "description": "Optional. With a feed-in price sensor, polling slows to every 15 minutes while feed-in is above 2 c (nothing to curtail). With a PV power sensor, polling also runs when the sun entity is unavailable. The solar plan contract (e.g. Solar for Amber) makes Curtailment active count only its export limits; the list shows contracts seen in the control log. Leave empty to count any export limit.",
+        "title": "Optional settings",
+        "description": "All of these are optional. Solar plan contract: if more than one plan can limit your export, choose the one that curtails solar (for example Solar for Amber), so that only its limits count as curtailment. The list shows the contracts seen so far; leave it empty to count every export limit. Feed-in price sensor: while feed-in is above 2 c/kWh there is nothing to curtail, so VE-X is then called every 15 minutes instead of every 5. PV power sensor: solar output above 50 W also counts as daylight, which helps if the sun entity is unavailable.",
         "data": {
           "feed_in_price_entity": "Feed-in price sensor ($/kWh)",
           "pv_power_entity": "PV power sensor (W)",
-          "curtailment_contract_id": "Solar plan contract (for curtailment)"
+          "curtailment_contract_id": "Solar plan contract"
         }
       }
     }

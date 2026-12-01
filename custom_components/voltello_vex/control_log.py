@@ -1,9 +1,15 @@
-"""Turn a VE-X service-point detail response into entity values (pure, no HA imports).
+"""Read VE-X's control log and work out the values the entities show.
 
-Village's rule (ticket #6097): export control is on when the inverter command's
-`enableExportControl` is true and `exportPSetPoint` is numeric; that number (sent as a
-string, e.g. "0.05") is the allowed export in kW. `currentPower` uses VE-X's sign:
-negative is generation.
+This module has no Home Assistant imports, so it can be tested on its own.
+
+Village Energy's rule (support ticket #6097): export control is on when the inverter
+command's `enableExportControl` is true and its `exportPSetPoint` is a number. That number,
+which VE-X sends as a string such as "0.05", is the allowed export in kW. In `currentPower`,
+VE-X counts generation as negative.
+
+Voltello repeats a routine inverter command, "DER set from X kW to max output", all day when
+nothing is limited. It has `enableExportControl` false, so by the rule above it is correctly
+not an export limit.
 """
 
 from __future__ import annotations
@@ -14,6 +20,7 @@ from typing import Any
 
 
 def _number(value: Any) -> float | None:
+    """A finite float from a number or a numeric string, or None for anything else."""
     if value is None or value == "" or isinstance(value, bool):
         return None
     try:
@@ -24,9 +31,11 @@ def _number(value: Any) -> float | None:
 
 
 def has_control_log(detail: Any) -> bool:
-    """A usable answer: `data.controlLogInfo.endPoints` is a list (it may be empty).
+    """Whether an answer is usable: `data.controlLogInfo.endPoints` must be a list.
 
-    A 200 with an error body, or any other shape, is a failed call, not "no commands".
+    The list may be empty, which means there are no commands in force. An answer of any other
+    shape, including a successful HTTP response whose body reports an error, is treated as a
+    failed call rather than as "no commands".
     """
     if not isinstance(detail, dict):
         return False
@@ -35,11 +44,12 @@ def has_control_log(detail: Any) -> bool:
 
 
 def curtailment_active(state: "ControlState", contract_id: str | None) -> bool:
-    """An export limit is in force, set by `contract_id` when one is configured.
+    """Whether an export limit is in force that was set by the solar plan.
 
-    The customer API has no contract types, so the solar plan's contract can only be named
-    by the user (the options list the ones seen in the log). Without one, any export limit
-    counts, which is right where only a solar plan limits export.
+    The customer API does not say what each contract is for, so the user names the solar
+    plan's contract in the options, which list the contracts seen in the control log. When
+    no contract is named, any export limit counts. That is right for the usual case, where
+    only the solar plan ever limits export.
     """
     if not state.export_control_active:
         return False
@@ -47,7 +57,11 @@ def curtailment_active(state: "ControlState", contract_id: str | None) -> bool:
 
 
 def end_points(detail: dict[str, Any]) -> list[dict[str, Any]]:
-    """The control-log entries, exactly as VE-X sent them (the archive keeps this shape)."""
+    """The control-log entries exactly as VE-X sent them, ignoring anything that is not a dict.
+
+    The raw entries are kept unchanged so that recorded history can be read later in the same
+    shape as VE-X's documentation.
+    """
     info = ((detail or {}).get("data") or {}).get("controlLogInfo") or {}
     entries = info.get("endPoints") or []
     return [e for e in entries if isinstance(e, dict)]
@@ -55,6 +69,8 @@ def end_points(detail: dict[str, Any]) -> list[dict[str, Any]]:
 
 @dataclass
 class ControlState:
+    """The commands in force, as the entities show them. Power values are in kW."""
+
     inverter_command_start: str | None = None
     export_control_active: bool = False
     allowed_export_kw: float | None = None
@@ -70,6 +86,11 @@ class ControlState:
 
 
 def summarize(detail: dict[str, Any], inverter_id: str | None, battery_id: str | None) -> ControlState:
+    """Work out the entity values from a detail answer.
+
+    The inverter and battery commands are found by the endpoint ids discovered at setup. If
+    an id is unknown or missing, the first command of the matching kind is used instead.
+    """
     entries = end_points(detail)
     by_id = {e.get("endPointId"): e for e in entries}
     inverter = by_id.get(inverter_id) or next((e for e in entries if e.get("controlAction") == "controlInverter"), None)
