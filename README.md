@@ -260,6 +260,6 @@ be tested on their own:
 ## License
 
 PolyForm Noncommercial 1.0.0 (see `LICENSE`). It is free for personal and other noncommercial
-use. For a commercial license, contact david00769 (davidsiroky@me.com). Because HACS does not
+use. For a commercial license, contact [david00769](https://github.com/david00769) by opening an issue in this repository. Because HACS does not
 recognise this license, install the integration as a HACS custom repository; it is not in the
 HACS default list.
