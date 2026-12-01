@@ -51,6 +51,47 @@ One device per Voltello service point, with:
 
 Entities go unavailable 20 minutes after the last good read (overnight, during backoff).
 
+Reading the control log: "DER set from X kW to max output" is not a limit. Voltello sends
+it every 15 minutes on an ordinary day (X is the output at that moment). A limit reads
+"DER export limit set from X kW to 0.05 kW" (or whatever your plan allows), with
+`enableExportControl` true; that is what `curtailment_active` follows.
+
+## Use curtailed solar: a blueprint
+
+[![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fdavid00769%2Fvoltello-home-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdavid00769%2Fuse_curtailed_solar.yaml)
+
+`blueprints/automation/david00769/use_curtailed_solar.yaml` turns loads on while Voltello
+holds your solar back, and off again once it stops:
+
+- **Starts** when `curtailment_active` is on, `vex_stale` is off, and the battery is at or
+  above a start level (default 98%).
+- **Stops** 10 minutes after curtailment ends (or the feed goes unavailable), or when the
+  battery is below a stop level (default 95%) for 2 minutes.
+
+Why "nearly full" and not "full":
+- Under a limit, a battery with room takes the spare solar itself, so a load only helps once
+  the battery is nearly full.
+- Under Voltello, a battery may never read 100%. A BLUETTI EP2000 tops out at 98-99%, and a
+  gate at 100 never opened while about 1.5-1.9 kWh was curtailed on one sunny afternoon.
+
+It turns its loads off when it stops, whether or not it turned them on. Point it at loads
+that should only run on spare solar (a pool pump or hot-water boost switch, or a script
+that starts and later restores an air conditioner), not at something people switch by hand.
+
+## BLUETTI: give the battery some export headroom
+
+On a BLUETTI EP2000/EBOX the export limit is applied locally by Voltello's gateway (Modbus
+register 57511, the inverter's output limit, set to house load plus the allowed export).
+
+- **At 0.05 kW of allowed export** (Voltello's Solar for Amber minimum), the EBOX held
+  solar down to the house load instead of charging a part-full battery.
+- **At 0.3 kW** the battery took over 90% of the spare solar under the same limit, and
+  filled.
+
+If your battery does not charge from solar while export is limited, raise the minimum
+export in the Voltello app's Solar for Amber settings. Exporting 0.3 kW at -2 c/kWh costs
+about 0.6 c an hour. BLUETTI and Village Energy have been asked for the right value.
+
 ## Setup
 
 1. In the Voltello app, create an API key: Menu, Manage Access, API Access. Ask Village

@@ -1,0 +1,140 @@
+blueprint:
+  name: Use curtailed solar (Voltello)
+  author: david00769
+  homeassistant:
+    min_version: "2024.10.0"
+  description: >-
+    Turns loads on while Voltello is holding your solar back, and off again once it stops.
+
+
+    It starts when **curtailment is active** (an export limit set by your solar plan),
+    the Voltello feed is not stale, and the **battery is nearly full**. Under a limit, a
+    battery with room takes the spare solar itself, so the load only adds use for solar
+    that would otherwise be thrown away. It stops a few minutes after curtailment ends (or
+    Voltello stops reporting), or when the battery falls below the stop level.
+
+
+    Battery level: some batteries never reach 100% under Voltello (a BLUETTI EP2000 tops
+    out at 98-99%), so start a little below full rather than at 100.
+
+
+    It turns the chosen entities **off** when it stops, whether or not it turned them on.
+    So choose loads that should only run on spare solar: a pool pump or hot-water boost
+    switch, or a script that starts and restores an air conditioner. Do not point it at
+    something people also switch by hand.
+  domain: automation
+  source_url: https://github.com/david00769/voltello-home-assistant/blob/main/blueprints/automation/david00769/use_curtailed_solar.yaml
+  input:
+    loads:
+      name: Loads to run on spare solar
+      description: Switches, input booleans, fans, climate entities or scripts.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: [switch, input_boolean, fan, climate, script, water_heater]
+    curtailment:
+      name: Curtailment sensor
+      default: binary_sensor.voltello_curtailment_active
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+    stale:
+      name: Voltello feed stale sensor
+      description: Never start on a reading from a feed that has stopped.
+      default: binary_sensor.voltello_vex_stale
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+    battery_soc:
+      name: Battery level
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: battery
+    start_soc:
+      name: Start at battery level
+      default: 98
+      selector:
+        number:
+          min: 50
+          max: 100
+          unit_of_measurement: "%"
+    stop_soc:
+      name: Stop below battery level
+      description: Stop if the battery falls below this for two minutes.
+      default: 95
+      selector:
+        number:
+          min: 20
+          max: 100
+          unit_of_measurement: "%"
+    end_minutes:
+      name: Minutes after curtailment ends
+      description: Wait this long after curtailment ends before stopping, to ride out short gaps.
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+
+mode: queued
+max: 5
+max_exceeded: silent
+
+trigger_variables:
+  soc_entity: !input battery_soc
+  start_level: !input start_soc
+
+triggers:
+  - trigger: state
+    id: start
+    entity_id: !input curtailment
+    to: "on"
+  - trigger: template
+    id: start
+    value_template: "{{ states(soc_entity) | float(0) >= start_level }}"
+  - trigger: state
+    id: stop
+    entity_id: !input curtailment
+    not_to: "on"
+    for:
+      minutes: !input end_minutes
+  - trigger: numeric_state
+    id: stop
+    entity_id: !input battery_soc
+    below: !input stop_soc
+    for:
+      minutes: 2
+
+variables:
+  curtailment: !input curtailment
+  stale: !input stale
+  soc_entity: !input battery_soc
+  start_level: !input start_soc
+  ready: >-
+    {{ is_state(curtailment, 'on') and is_state(stale, 'off')
+       and states(soc_entity) | float(0) >= start_level }}
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: start
+          - condition: template
+            value_template: "{{ ready }}"
+        sequence:
+          - action: homeassistant.turn_on
+            target:
+              entity_id: !input loads
+      - conditions:
+          - condition: trigger
+            id: stop
+        sequence:
+          - action: homeassistant.turn_off
+            target:
+              entity_id: !input loads

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Blueprint `use_curtailed_solar`: turn loads on while Voltello curtails solar and the
+  battery is nearly full (default 98%), and off 10 minutes after curtailment ends or when
+  the battery falls below 95%. Never starts on a stale feed. Tested as a real automation
+  in the harness.
+- README: how to read "DER set ... to max output" (routine, not a limit), and the BLUETTI
+  minimum-export finding (0.05 kW held solar back; 0.3 kW let the battery charge).
+
 ## 0.1.1 (2026-11-23)
 
 - A refused key (401/403) asks for a new one only after 3 refusals in a row; until then it
