@@ -33,3 +33,8 @@ PAUSE_S = 3600              # One call an hour while VE-X keeps failing.
 REFUSALS_BEFORE_REAUTH = 3
 STALE_S = 1200              # Entities become unavailable 20 minutes after the last good read.
 TICK_S = 60                 # The coordinator wakes every minute but calls VE-X only when due.
+# How long one call may take before it counts as failed. VE-X sometimes takes many seconds to
+# build its answer: on 2026-12-06 three calls in a row took longer than the earlier limit of 20
+# seconds, and a call a little later took 5.9 seconds. 40 seconds still leaves room within the
+# one-minute tick.
+REQUEST_TIMEOUT_S = 40

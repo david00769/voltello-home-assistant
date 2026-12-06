@@ -90,3 +90,10 @@ def test_discovery_finds_service_points_and_typed_endpoints():
     found = discovery.endpoints(der)
     assert (found.inverter, found.battery, found.meter) == ("INV1", "BAT1", "MET1")   # the controllable inverter
     assert discovery.endpoints({}).inverter is None
+
+
+def test_a_call_may_take_longer_than_20_s_but_not_longer_than_the_one_minute_tick():
+    # 2026-12-06: VE-X took more than 20 seconds three times in a row and then answered in 5.9.
+    from custom_components.voltello_vex.const import REQUEST_TIMEOUT_S, TICK_S
+
+    assert 20 < REQUEST_TIMEOUT_S < TICK_S

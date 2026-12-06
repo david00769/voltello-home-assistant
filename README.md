@@ -192,6 +192,8 @@ to, and cannot be changed in the settings.
 - If VE-X refuses the API key (HTTP 401 or 403) three times in a row, Home Assistant asks you
   for a new key. One refusal is not enough, because VE-X has refused good keys before. Three
   refusals take about ten minutes in daylight, or until the next morning at night.
+- A call that takes longer than 40 seconds counts as failed. VE-X can take several seconds
+  to build its answer.
 - An answer without a control log counts as a failed call, and the last good state is kept.
 - The time of the last call is saved, so restarting Home Assistant, reloading the integration
   or changing its options never adds an extra call.

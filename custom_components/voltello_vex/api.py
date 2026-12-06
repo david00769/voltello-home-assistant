@@ -13,6 +13,8 @@ from typing import Any
 
 import aiohttp
 
+from .const import REQUEST_TIMEOUT_S
+
 
 class VexError(Exception):
     """VE-X did not answer usefully (network, 5xx, 429, bad JSON)."""
@@ -37,7 +39,7 @@ class VexClient:
         try:
             async with self._session.get(
                 self._base + path, params=params, headers={"apiKey": self._key, "Accept": "*/*"},
-                timeout=aiohttp.ClientTimeout(total=20),
+                timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_S),
             ) as resp:
                 if resp.status in (401, 403):
                     raise VexAuthError(f"VE-X refused the request ({resp.status})")

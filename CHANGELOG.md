@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (2026-12-06)
+
+- **A slow answer from VE-X is no longer a failure.** A call may now take up to 40 seconds,
+  instead of 20, before it counts as failed. On 2026-12-06 VE-X was slow enough that three
+  calls in a row passed 20 seconds, which paused polling for an hour and made the entities
+  unavailable, although VE-X was answering a few minutes later.
 
 - **New blueprint, "Use curtailed solar".** It turns the loads you choose on while Voltello
   curtails your solar and the battery is nearly full (98% by default), and off again ten
