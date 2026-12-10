@@ -58,7 +58,7 @@ def test_commands_are_found_by_action_when_the_endpoint_id_is_unknown():
     assert s.export_control_active and s.battery_mode == "scm"
 
 
-def test_polling_rule_daylight_cycle_quiet_and_pause():
+def test_polling_rule_daylight_cycle_quiet_and_backoff():
     p = policy.PollState()
     assert policy.due(p, 1000, daylight=False, feed_in=None)              # an install's first read: any hour
     assert policy.due(p, 1000, daylight=True, feed_in=None)
@@ -69,8 +69,16 @@ def test_polling_rule_daylight_cycle_quiet_and_pause():
     for k in range(3):
         p = policy.after_call(p, 2000 + k, ok=False)
     assert p.failures == 3 and p.last_success == 1000
-    assert not policy.due(p, 2002 + 3599, True, None) and policy.due(p, 2002 + 3600, True, None)  # pause 1 h
+    assert not policy.due(p, 2002 + 599, True, None) and policy.due(p, 2002 + 600, True, None)  # back off: 10 min
     assert policy.after_call(p, 9000, ok=True).failures == 0
+
+
+def test_backoff_doubles_to_an_hour_and_never_calls_faster_than_normal():
+    waits = [policy.interval_s(policy.PollState(failures=f), None) for f in range(0, 9)]
+    assert waits == [300, 300, 300, 600, 1200, 2400, 3600, 3600, 3600]
+    assert policy.interval_s(policy.PollState(failures=3), 0.05) == 900     # quiet wait is longer: kept
+    assert policy.interval_s(policy.PollState(failures=10_000), None) == 3600
+    assert min(policy.interval_s(policy.PollState(failures=f), fi) for f in range(50) for fi in (None, 0.05)) >= 300
 
 
 def test_daylight_from_sun_or_pv():

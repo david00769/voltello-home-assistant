@@ -188,7 +188,9 @@ to, and cannot be changed in the settings.
   that a new installation shows its state straight away.
 - One call every 15 minutes while the feed-in price is above 2 c/kWh, if you have chosen a
   feed-in price sensor.
-- After three failed calls in a row, one call an hour until a call succeeds.
+- After three failed calls in a row, the wait grows to 10, 20 and 40 minutes, then one call
+  an hour, until a call succeeds. It is never shorter than the wait above, so the first step
+  is 15 minutes while feed-in is clearly positive.
 - If VE-X refuses the API key (HTTP 401 or 403) three times in a row, Home Assistant asks you
   for a new key. One refusal is not enough, because VE-X has refused good keys before. Three
   refusals take about ten minutes in daylight, or until the next morning at night.
@@ -227,7 +229,8 @@ plan for example, may be setting export limits. Choose your solar plan's contrac
 integration's options, as described in [Setting it up](#setting-it-up).
 
 **`vex_failures` keeps rising.** VE-X is not answering. The integration logs the reason once,
-as a warning, and then calls once an hour until VE-X answers again.
+as a warning, and then calls less often (10, 20, 40 minutes, then hourly) until VE-X answers
+again.
 
 ## Development and tests
 

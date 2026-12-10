@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.3 (2026-12-11)
+
+- **A VE-X outage is noticed ending within minutes, not an hour.** After three failed calls
+  in a row the integration used to call only once an hour, so an outage of a few minutes left
+  the entities unavailable for about an hour: three outages between 3 and 11 December 2026,
+  answered with HTTP 504 by VE-X, each lasted 56 minutes here. The wait now grows to 10, 20
+  and 40 minutes, then hourly. It is never shorter than the normal wait, so there are still
+  never more than twelve calls an hour.
+
 ## 0.1.2 (2026-12-06)
 
 - **A slow answer from VE-X is no longer a failure.** A call may now take up to 40 seconds,

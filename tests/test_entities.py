@@ -203,7 +203,7 @@ async def test_a_failure_logs_its_reason_once_and_the_recovery(hass: HomeAssista
         with patch(CLOCK, return_value=now):
             await coordinator.async_refresh()
     warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and "VE-X" in r.getMessage()]
-    assert len(warnings) == 2 and "503" in warnings[0] and "once an hour" in warnings[1]
+    assert len(warnings) == 2 and "503" in warnings[0] and "next call in 10 minutes" in warnings[1]
     aioclient_mock.clear_requests()
     aioclient_mock.get(URL_DETAIL, json=DETAIL_ACTIVE)
     with patch(CLOCK, return_value=5500.0 + 3600):

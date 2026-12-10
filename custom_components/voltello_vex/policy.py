@@ -6,8 +6,9 @@ This module has no Home Assistant imports, so the rule can be tested on its own.
   PV sensor reads more than DAYLIGHT_PV_W.
 - In daylight, one call every CYCLE_S seconds, or every QUIET_S seconds while the feed-in
   price is above QUIET_FEED_IN_ABOVE (there is nothing to curtail then).
-- After FAILURES_BEFORE_PAUSE failed calls in a row, one call every PAUSE_S seconds until a
-  call succeeds.
+- After FAILURES_BEFORE_BACKOFF failed calls in a row, the wait doubles from twice the
+  cycle (10, 20, 40 minutes) up to MAX_BACKOFF_S, and is never shorter than the wait above,
+  until a call succeeds.
 
 So there are never more than twelve calls an hour, and none overnight, except the very first
 call after the integration is added.
@@ -17,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .const import CYCLE_S, DAYLIGHT_PV_W, FAILURES_BEFORE_PAUSE, PAUSE_S, QUIET_FEED_IN_ABOVE, QUIET_S
+from .const import CYCLE_S, DAYLIGHT_PV_W, FAILURES_BEFORE_BACKOFF, MAX_BACKOFF_S, QUIET_FEED_IN_ABOVE, QUIET_S
 
 
 @dataclass(frozen=True)
@@ -40,11 +41,11 @@ def is_daylight(sun_state: str | None, pv_w: float | None) -> bool:
 
 def interval_s(state: PollState, feed_in: float | None) -> int:
     """The seconds to wait between daylight calls, given recent failures and the feed-in price."""
-    if state.failures >= FAILURES_BEFORE_PAUSE:
-        return PAUSE_S
-    if feed_in is not None and feed_in > QUIET_FEED_IN_ABOVE:
-        return QUIET_S
-    return CYCLE_S
+    normal = QUIET_S if feed_in is not None and feed_in > QUIET_FEED_IN_ABOVE else CYCLE_S
+    if state.failures < FAILURES_BEFORE_BACKOFF:
+        return normal
+    doublings = min(state.failures - FAILURES_BEFORE_BACKOFF + 1, 8)  # bounded: no huge powers
+    return max(normal, min(CYCLE_S * 2 ** doublings, MAX_BACKOFF_S))
 
 
 def due(state: PollState, now: float, daylight: bool, feed_in: float | None) -> bool:

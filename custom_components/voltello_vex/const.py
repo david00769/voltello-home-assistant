@@ -26,8 +26,11 @@ CYCLE_S = 300               # Voltello re-issues its commands every 5 minutes.
 QUIET_S = 900               # While feed-in is clearly positive there is nothing to curtail.
 QUIET_FEED_IN_ABOVE = 0.02  # "Clearly positive": above 2 c/kWh ($/kWh, as Amber reports it).
 DAYLIGHT_PV_W = 50          # Solar output above this counts as daylight.
-FAILURES_BEFORE_PAUSE = 3   # Failed calls in a row before polling slows to PAUSE_S.
-PAUSE_S = 3600              # One call an hour while VE-X keeps failing.
+FAILURES_BEFORE_BACKOFF = 3  # Failed calls in a row before polling backs off.
+# While VE-X keeps failing, the wait doubles from 10 minutes (10, 20, 40) up to this cap, so a
+# short outage is noticed within minutes and a long one costs one call an hour. A flat hourly
+# pause made three outages in December 2026 look 56 minutes long when VE-X was back sooner.
+MAX_BACKOFF_S = 3600
 # VE-X has refused good keys before (a header bug that Village Energy has since fixed), so
 # Home Assistant asks for a new key only after this many refusals in a row.
 REFUSALS_BEFORE_REAUTH = 3

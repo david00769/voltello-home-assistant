@@ -125,14 +125,15 @@ class VexCoordinator(DataUpdateCoordinator[ControlState | None]):
             self._remember()
             self.refusals = 0
             # The first failure is logged as a warning, so its reason stays in the log, and the
-            # move to hourly calls is logged once more. Later failures in the same run are
+            # start of the back-off is logged once more. Later failures in the same run are
             # logged only at debug level, so a long outage does not flood the log. This
             # follows Home Assistant's guidance for an unavailable service.
             if self.poll.failures == 1:
                 _LOGGER.warning("VE-X call failed: %s", err)
-            elif self.poll.failures == policy.FAILURES_BEFORE_PAUSE:
-                _LOGGER.warning("VE-X failed %s times in a row (%s); calling once an hour until it answers",
-                                self.poll.failures, err)
+            elif self.poll.failures == policy.FAILURES_BEFORE_BACKOFF:
+                _LOGGER.warning("VE-X failed %s times in a row (%s); next call in %s minutes, then less "
+                                "often, at most an hour apart, until it answers",
+                                self.poll.failures, err, policy.interval_s(self.poll, feed_in) // 60)
             else:
                 _LOGGER.debug("VE-X call failed (%s failures in a row): %s", self.poll.failures, err)
             return self.data

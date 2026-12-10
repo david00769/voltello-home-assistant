@@ -83,8 +83,8 @@ class VexDetail(VexEntity, SensorEntity):
 class VexFailures(VexEntity, SensorEntity):
     """How many calls to VE-X have failed in a row.
 
-    At three or more, the integration calls VE-X only once an hour until a call succeeds. The
-    sensor stays available when the other entities are not.
+    At three or more, the integration backs off (10, 20, 40 minutes, then hourly) until a
+    call succeeds. The sensor stays available when the other entities are not.
     """
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
