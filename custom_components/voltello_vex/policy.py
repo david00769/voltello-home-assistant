@@ -5,10 +5,11 @@ This module has no Home Assistant imports, so the rule can be tested on its own.
 - Calls are made only in daylight: when the sun is above the horizon, or when the optional
   PV sensor reads more than DAYLIGHT_PV_W.
 - In daylight, one call every CYCLE_S seconds, or every QUIET_S seconds while the feed-in
-  price is above QUIET_FEED_IN_ABOVE (there is nothing to curtail then).
+  price is above QUIET_FEED_IN_ABOVE (there is nothing to curtail then). After a failed call
+  the longer wait does not apply until a call succeeds, so that one failure does not leave
+  the last reading to go stale.
 - After FAILURES_BEFORE_BACKOFF failed calls in a row, the wait doubles from twice the
-  cycle (10, 20, 40 minutes) up to MAX_BACKOFF_S, and is never shorter than the wait above,
-  until a call succeeds.
+  cycle (10, 20, 40 minutes) up to MAX_BACKOFF_S, until a call succeeds.
 
 So there are never more than twelve calls an hour, and none overnight, except the very first
 call after the integration is added.
@@ -41,7 +42,8 @@ def is_daylight(sun_state: str | None, pv_w: float | None) -> bool:
 
 def interval_s(state: PollState, feed_in: float | None) -> int:
     """The seconds to wait between daylight calls, given recent failures and the feed-in price."""
-    normal = QUIET_S if feed_in is not None and feed_in > QUIET_FEED_IN_ABOVE else CYCLE_S
+    quiet = state.failures == 0 and feed_in is not None and feed_in > QUIET_FEED_IN_ABOVE
+    normal = QUIET_S if quiet else CYCLE_S
     if state.failures < FAILURES_BEFORE_BACKOFF:
         return normal
     doublings = min(state.failures - FAILURES_BEFORE_BACKOFF + 1, 8)  # bounded: no huge powers

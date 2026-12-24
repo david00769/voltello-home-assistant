@@ -7,6 +7,8 @@
   loads running. Such a command, or one with no issue time, now reads off or unknown. The age
   is checked at each call, so after a failed call an old command can still be shown for up to
   about 20 more minutes.
+- **One failed call no longer blanks the device while the feed-in price is positive.** The
+  retry waited 15 minutes, past the 20 minutes the last reading lasts. It now comes after 5.
 - **Declares that it needs the `sun` integration.** On a Home Assistant set up without it,
   VE-X was called once and then never again, with nothing said.
 

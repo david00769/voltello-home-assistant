@@ -195,8 +195,9 @@ to, and cannot be changed in the settings.
 - One call every 15 minutes while the feed-in price is above 2 c/kWh, if you have chosen a
   feed-in price sensor.
 - After three failed calls in a row, the wait grows to 10, 20 and 40 minutes, then one call
-  an hour, until a call succeeds. It is never shorter than the wait above, so the first step
-  is 15 minutes while feed-in is clearly positive.
+  an hour, until a call succeeds.
+- After a failed call the 15-minute wait for a positive feed-in price is not used until a call
+  succeeds, so that one failure does not make the entities unavailable.
 - If VE-X refuses the API key (HTTP 401 or 403) three times in a row, Home Assistant asks you
   for a new key. One refusal is not enough, because VE-X has refused good keys before. Three
   refusals take about ten minutes in daylight, or until the next morning at night.

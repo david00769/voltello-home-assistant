@@ -112,9 +112,19 @@ def test_polling_rule_daylight_cycle_quiet_and_backoff():
 def test_backoff_doubles_to_an_hour_and_never_calls_faster_than_normal():
     waits = [policy.interval_s(policy.PollState(failures=f), None) for f in range(0, 9)]
     assert waits == [300, 300, 300, 600, 1200, 2400, 3600, 3600, 3600]
-    assert policy.interval_s(policy.PollState(failures=3), 0.05) == 900     # quiet wait is longer: kept
+    assert policy.interval_s(policy.PollState(failures=3), 0.05) == 600     # no quiet wait after a failure
     assert policy.interval_s(policy.PollState(failures=10_000), None) == 3600
     assert min(policy.interval_s(policy.PollState(failures=f), fi) for f in range(50) for fi in (None, 0.05)) >= 300
+
+
+def test_one_failed_call_while_feed_in_is_high_does_not_let_the_reading_go_stale():
+    from custom_components.voltello_vex.const import STALE_S
+
+    p = policy.after_call(policy.PollState(), 0, ok=True)
+    assert policy.due(p, 900, True, 0.05)                        # the quiet wait after a success
+    p = policy.after_call(p, 900, ok=False)
+    retry = next(t for t in range(960, 4000, 60) if policy.due(p, t, True, 0.05))
+    assert retry - p.last_success <= STALE_S
 
 
 def test_daylight_from_sun_or_pv():
