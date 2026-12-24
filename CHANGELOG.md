@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4 (unreleased)
+
+- **Declares that it needs the `sun` integration.** On a Home Assistant set up without it,
+  VE-X was called once and then never again, with nothing said.
+
 ## 0.1.3 (2026-12-11)
 
 - **A VE-X outage is noticed ending within minutes, not an hour.** After three failed calls

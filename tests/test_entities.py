@@ -27,6 +27,16 @@ async def _setup(hass: HomeAssistant, now: float, sun: str = "above_horizon", ok
     return entry
 
 
+async def test_setup_brings_up_the_sun_integration(hass: HomeAssistant, aioclient_mock) -> None:
+    # Without `sun` there is no daylight, so after the first call VE-X is never called again.
+    aioclient_mock.get(URL_DETAIL, json=DETAIL_ACTIVE)
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=SP, data=ENTRY_DATA)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert "sun" in hass.config.components
+
+
 async def test_entity_ids_are_stable_and_read_an_active_limit(hass: HomeAssistant, aioclient_mock) -> None:
     aioclient_mock.get(URL_DETAIL, json=DETAIL_ACTIVE)
     with patch(CLOCK, return_value=1000.0):

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import pytest
+from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import MockModule, mock_integration
 
 from custom_components.voltello_vex.const import DEFAULT_BASE_URL
 
@@ -37,3 +39,10 @@ ENTRY_DATA = {**USER_INPUT, "service_point_id": SP, "inverter_endpoint_id": "INV
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     yield
+
+
+@pytest.fixture(autouse=True)
+def stand_in_sun(hass: HomeAssistant) -> None:
+    """The integration depends on `sun`. A stand-in satisfies that, so each test writes
+    `sun.sun` itself and the real integration neither overwrites it nor leaves timers."""
+    mock_integration(hass, MockModule("sun"))
