@@ -124,9 +124,11 @@ left looking current.
 Voltello sends its commands again every five minutes, and the integration shows the ones
 currently in force. A command issued more than 20 minutes before the answer that carries it
 (or with no issue time) is not treated as in force: the binary sensors read off and the command
-values unknown, while `sensor.voltello_vex_detail` still shows when it was issued. The age is
-checked when VE-X is called, not in between, so after a failed call a command can stay on
-screen for up to about 20 more minutes.
+values unknown, while `sensor.voltello_vex_detail` still shows when it was issued. The same
+applies to an issue time more than five minutes in the future; less than that is taken as the
+two clocks disagreeing. The age is checked when VE-X is called, not in between. While feed-in
+is clearly positive VE-X is asked every 15 minutes, so a command on screen can then have been
+issued about 35 minutes ago, and after failed calls about 40.
 
 Two kinds of inverter command look alike in the control log but mean
 very different things:

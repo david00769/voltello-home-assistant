@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-from .const import STALE_S
+from .const import CYCLE_S, STALE_S
 
 
 def _number(value: Any) -> float | None:
@@ -37,14 +37,14 @@ def _in_force(entry: dict[str, Any], now: float) -> bool:
     """Whether a command was issued no more than STALE_S before `now` (epoch seconds).
 
     Voltello re-issues its commands every few minutes, so an older one, or one without a
-    readable `start`, is not known to be in force. A `start` slightly ahead of `now` is the
-    two clocks disagreeing, and counts as recent.
+    readable `start`, is not known to be in force. A `start` up to CYCLE_S ahead of `now` is
+    taken as the two clocks disagreeing, and counts as recent; further ahead does not.
     """
     try:
         start = datetime.strptime(str(entry.get("start")), "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
     except ValueError:
         return False
-    return now - start.timestamp() <= STALE_S
+    return -CYCLE_S <= now - start.timestamp() <= STALE_S
 
 
 def has_control_log(detail: Any) -> bool:

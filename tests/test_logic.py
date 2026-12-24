@@ -48,6 +48,12 @@ def test_a_recent_command_is_in_force_even_if_vex_clock_runs_ahead():
         assert control_log.summarize(_inverter(start=start), "INV1", None, NOW).export_control_active, start
 
 
+def test_a_start_well_ahead_of_now_is_not_in_force():
+    for start, in_force in (("20260101T031700Z", True), ("20260101T031701Z", False), ("20270101T000000Z", False)):
+        s = control_log.summarize(_inverter(start=start), "INV1", None, NOW)
+        assert s.export_control_active is in_force, start
+
+
 def test_a_stale_configured_entry_does_not_fall_back_to_another_inverter():
     old = dict(ACTIVE["data"]["controlLogInfo"]["endPoints"][1], start="20260101T020000Z")
     other = dict(ACTIVE["data"]["controlLogInfo"]["endPoints"][1], endPointId="INV9")

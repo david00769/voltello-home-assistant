@@ -2,6 +2,7 @@
 
 ## 0.1.4 (unreleased)
 
+- A command stamped more than five minutes in the future is no longer treated as in force.
 - **An old command is no longer shown as in force.** If VE-X answered with a command more
   than 20 minutes old, export control and curtailment stayed on, and the blueprint kept its
   loads running. Such a command, or one with no issue time, now reads off or unknown. The age
