@@ -18,8 +18,8 @@ CONF_PV_ENTITY = "pv_power_entity"
 CONF_CURTAILMENT_CONTRACT = "curtailment_contract_id"
 STORAGE_VERSION = 1
 
-# How often VE-X is called. Village Energy asked API users to keep their calls down
-# (support ticket #6097), so these are constants rather than options. Calling more often
+# How often VE-X is called. Village Energy asked API users to keep their calls down,
+# so these are constants rather than options. Calling more often
 # than once per Voltello cycle would gain nothing, because the control log cannot change
 # faster than that.
 CYCLE_S = 300               # Voltello re-issues its commands every 5 minutes.

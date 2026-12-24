@@ -2,7 +2,7 @@
 
 This module has no Home Assistant imports, so it can be tested on its own.
 
-Village Energy's rule (support ticket #6097): export control is on when the inverter
+Village Energy's rule: export control is on when the inverter
 command's `enableExportControl` is true and its `exportPSetPoint` is a number. That number,
 which VE-X sends as a string such as "0.05", is the allowed export in kW. In `currentPower`,
 VE-X counts generation as negative.
