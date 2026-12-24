@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from homeassistant.components.diagnostics import REDACTED
@@ -91,6 +92,18 @@ async def test_entities_go_unavailable_when_the_read_is_stale(hass: HomeAssistan
         assert hass.states.get("binary_sensor.voltello_export_control_active").state == "unavailable"
         assert hass.states.get("binary_sensor.voltello_vex_stale").state == "on"
         assert hass.states.get("sensor.voltello_vex_failures").state == "1"
+
+
+async def test_an_answer_with_an_old_command_shows_no_limit(hass: HomeAssistant, aioclient_mock) -> None:
+    aioclient_mock.get(URL_DETAIL, json=DETAIL_ACTIVE)
+    now = datetime(2026, 1, 1, 3, 41, tzinfo=timezone.utc).timestamp()   # 30 minutes after the commands
+    with patch(CLOCK, return_value=now):
+        await _setup(hass, now)
+        assert hass.states.get("binary_sensor.voltello_export_control_active").state == "off"
+        assert hass.states.get("binary_sensor.voltello_curtailment_active").state == "off"
+        assert hass.states.get("sensor.voltello_allowed_export").state == "unknown"
+        assert hass.states.get("binary_sensor.voltello_vex_stale").state == "off"
+        assert hass.states.get("sensor.voltello_vex_detail").state == "20260101T031046Z"
 
 
 def _reauth_started(hass: HomeAssistant) -> bool:

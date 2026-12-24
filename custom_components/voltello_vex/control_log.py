@@ -16,7 +16,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any
+
+from .const import STALE_S
 
 
 def _number(value: Any) -> float | None:
@@ -28,6 +31,20 @@ def _number(value: Any) -> float | None:
     except (TypeError, ValueError):
         return None
     return number if math.isfinite(number) else None
+
+
+def _in_force(entry: dict[str, Any], now: float) -> bool:
+    """Whether a command was issued no more than STALE_S before `now` (epoch seconds).
+
+    Voltello re-issues its commands every few minutes, so an older one, or one without a
+    readable `start`, is not known to be in force. A `start` slightly ahead of `now` is the
+    two clocks disagreeing, and counts as recent.
+    """
+    try:
+        start = datetime.strptime(str(entry.get("start")), "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return False
+    return now - start.timestamp() <= STALE_S
 
 
 def has_control_log(detail: Any) -> bool:
@@ -85,11 +102,13 @@ class ControlState:
     end_points: list[dict[str, Any]] = field(default_factory=list)
 
 
-def summarize(detail: dict[str, Any], inverter_id: str | None, battery_id: str | None) -> ControlState:
+def summarize(detail: dict[str, Any], inverter_id: str | None, battery_id: str | None, now: float) -> ControlState:
     """Work out the entity values from a detail answer.
 
     The inverter and battery commands are found by the endpoint ids discovered at setup. If
     an id is unknown or missing, the first command of the matching kind is used instead.
+    A command that is too old at `now` gives no values; only its issue time and the raw log
+    are kept.
     """
     entries = end_points(detail)
     by_id = {e.get("endPointId"): e for e in entries}
@@ -97,16 +116,17 @@ def summarize(detail: dict[str, Any], inverter_id: str | None, battery_id: str |
     battery = by_id.get(battery_id) or next((e for e in entries if e.get("controlAction") == "controlBattery"), None)
     state = ControlState(end_points=entries)
     if inverter:
+        state.inverter_command_start = inverter.get("start")
+    if inverter and _in_force(inverter, now):
         limit = _number(inverter.get("exportPSetPoint"))
         enabled = inverter.get("enableExportControl") in (True, 1, "1", "true", "True")
-        state.inverter_command_start = inverter.get("start")
         state.export_control_active = bool(enabled and limit is not None)
         state.allowed_export_kw = limit if state.export_control_active else None
         state.inverter_current_power_kw = _number(inverter.get("currentPower"))
         state.inverter_power_setpoint_kw = _number(inverter.get("pSetPoint"))
         state.inverter_contract_id = inverter.get("triggerById")
         state.inverter_summary = inverter.get("summaryText")
-    if battery:
+    if battery and _in_force(battery, now):
         state.battery_mode = battery.get("batteryMode")
         state.battery_power_setpoint_kw = _number(battery.get("pSetPoint"))
         state.battery_soc_discharge_threshold = _number(battery.get("socDischargeThres"))

@@ -5,6 +5,8 @@ Hand-written fixtures only (made-up ids): no recorded VE-X response belongs in t
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from custom_components.voltello_vex import control_log, discovery, policy
 
 ACTIVE = {"data": {"controlLogInfo": {"endPoints": [
@@ -20,8 +22,41 @@ INACTIVE = {"data": {"controlLogInfo": {"endPoints": [
 ]}}}
 
 
+def _at(stamp: str) -> float:
+    return datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).timestamp()
+
+
+NOW = _at("20260101T031200Z")          # a minute after ACTIVE's commands
+LATER = _at("20260101T082600Z")        # and after INACTIVE's
+
+
+def _inverter(**change) -> dict:
+    entry = dict(ACTIVE["data"]["controlLogInfo"]["endPoints"][1], **change)
+    return {"data": {"controlLogInfo": {"endPoints": [entry]}}}
+
+
+def test_an_old_or_undated_command_is_not_in_force():
+    for start in ("20260101T024159Z", None, "yesterday"):   # 30 minutes old, missing, unreadable
+        s = control_log.summarize(_inverter(start=start), "INV1", None, NOW)
+        assert not s.export_control_active and s.allowed_export_kw is None, start
+        assert s.inverter_contract_id is None and s.inverter_current_power_kw is None, start
+        assert s.inverter_command_start == start and s.end_points, start   # its age stays visible
+
+
+def test_a_recent_command_is_in_force_even_if_vex_clock_runs_ahead():
+    for start in ("20260101T030700Z", "20260101T025200Z", "20260101T031308Z"):   # 5 min, 20 min, +68 s
+        assert control_log.summarize(_inverter(start=start), "INV1", None, NOW).export_control_active, start
+
+
+def test_a_stale_configured_entry_does_not_fall_back_to_another_inverter():
+    old = dict(ACTIVE["data"]["controlLogInfo"]["endPoints"][1], start="20260101T020000Z")
+    other = dict(ACTIVE["data"]["controlLogInfo"]["endPoints"][1], endPointId="INV9")
+    log = {"data": {"controlLogInfo": {"endPoints": [old, other]}}}
+    assert not control_log.summarize(log, "INV1", None, NOW).export_control_active
+
+
 def test_active_export_limit_is_read_as_village_describes():
-    s = control_log.summarize(ACTIVE, "INV1", "BAT1")
+    s = control_log.summarize(ACTIVE, "INV1", "BAT1", NOW)
     assert s.export_control_active and s.allowed_export_kw == 0.05      # "0.05" arrives as a string
     assert s.inverter_current_power_kw == -9.1688 and s.inverter_power_setpoint_kw is None
     assert s.inverter_contract_id == "CON_SOLAR" and s.inverter_command_start == "20260101T031046Z"
@@ -30,12 +65,13 @@ def test_active_export_limit_is_read_as_village_describes():
 
 
 def test_no_limit_when_disabled_or_setpoint_missing_or_log_empty():
-    s = control_log.summarize(INACTIVE, "INV1", None)
+    s = control_log.summarize(INACTIVE, "INV1", None, LATER)
     assert not s.export_control_active and s.allowed_export_kw is None and s.inverter_power_setpoint_kw == 20.0
     enabled_no_number = {"data": {"controlLogInfo": {"endPoints": [
-        {"controlAction": "controlInverter", "endPointId": "INV1", "enableExportControl": True, "exportPSetPoint": ""}]}}}
-    assert not control_log.summarize(enabled_no_number, "INV1", None).export_control_active
-    empty = control_log.summarize({"result": "error"}, "INV1", "BAT1")
+        {"start": "20260101T031046Z", "controlAction": "controlInverter", "endPointId": "INV1",
+         "enableExportControl": True, "exportPSetPoint": ""}]}}}
+    assert not control_log.summarize(enabled_no_number, "INV1", None, NOW).export_control_active
+    empty = control_log.summarize({"result": "error"}, "INV1", "BAT1", NOW)
     assert empty.end_points == [] and not empty.export_control_active and empty.battery_mode is None
 
 
@@ -47,14 +83,14 @@ def test_an_answer_without_a_control_log_is_not_a_good_read():
 
 
 def test_curtailment_follows_the_configured_solar_contract():
-    s = control_log.summarize(ACTIVE, "INV1", "BAT1")
+    s = control_log.summarize(ACTIVE, "INV1", "BAT1", NOW)
     assert control_log.curtailment_active(s, None) and control_log.curtailment_active(s, "CON_SOLAR")
     assert not control_log.curtailment_active(s, "CON_OTHER")
-    assert not control_log.curtailment_active(control_log.summarize(INACTIVE, "INV1", None), None)
+    assert not control_log.curtailment_active(control_log.summarize(INACTIVE, "INV1", None, LATER), None)
 
 
 def test_commands_are_found_by_action_when_the_endpoint_id_is_unknown():
-    s = control_log.summarize(ACTIVE, None, None)
+    s = control_log.summarize(ACTIVE, None, None, NOW)
     assert s.export_control_active and s.battery_mode == "scm"
 
 

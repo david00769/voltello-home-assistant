@@ -122,7 +122,13 @@ left looking current.
 ## Reading Voltello's commands
 
 Voltello sends its commands again every five minutes, and the integration shows the ones
-currently in force. Two kinds of inverter command look alike in the control log but mean
+currently in force. A command issued more than 20 minutes before the answer that carries it
+(or with no issue time) is not treated as in force: the binary sensors read off and the command
+values unknown, while `sensor.voltello_vex_detail` still shows when it was issued. The age is
+checked when VE-X is called, not in between, so after a failed call a command can stay on
+screen for up to about 20 more minutes.
+
+Two kinds of inverter command look alike in the control log but mean
 very different things:
 
 - **"DER set from X kW to max output"** is a routine command that Voltello repeats all day

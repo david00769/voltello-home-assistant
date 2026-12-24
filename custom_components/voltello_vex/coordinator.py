@@ -72,7 +72,8 @@ class VexCoordinator(DataUpdateCoordinator[ControlState | None]):
         saved_log = saved.get("control_log")
         if self.poll.last_success is not None and has_control_log(saved_log):
             self.last_detail = saved_log
-            self.data = summarize(saved_log, self.entry.data.get(CONF_INVERTER_ID), self.entry.data.get(CONF_BATTERY_ID))
+            self.data = summarize(saved_log, self.entry.data.get(CONF_INVERTER_ID), self.entry.data.get(CONF_BATTERY_ID),
+                                  _now())
 
     def _remember(self) -> None:
         """Save the polling state (written one second later, so bursts of changes are merged)."""
@@ -137,7 +138,7 @@ class VexCoordinator(DataUpdateCoordinator[ControlState | None]):
             else:
                 _LOGGER.debug("VE-X call failed (%s failures in a row): %s", self.poll.failures, err)
             return self.data
-        state = summarize(detail, self.entry.data.get(CONF_INVERTER_ID), self.entry.data.get(CONF_BATTERY_ID))
+        state = summarize(detail, self.entry.data.get(CONF_INVERTER_ID), self.entry.data.get(CONF_BATTERY_ID), now)
         if self.poll.failures:
             _LOGGER.info("VE-X answering again after %s failed calls", self.poll.failures)
         self.poll = policy.after_call(self.poll, now, ok=True)

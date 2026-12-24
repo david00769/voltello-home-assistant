@@ -2,6 +2,11 @@
 
 ## 0.1.4 (unreleased)
 
+- **An old command is no longer shown as in force.** If VE-X answered with a command more
+  than 20 minutes old, export control and curtailment stayed on, and the blueprint kept its
+  loads running. Such a command, or one with no issue time, now reads off or unknown. The age
+  is checked at each call, so after a failed call an old command can still be shown for up to
+  about 20 more minutes.
 - **Declares that it needs the `sun` integration.** On a Home Assistant set up without it,
   VE-X was called once and then never again, with nothing said.
 
