@@ -5,7 +5,7 @@ Hand-written fixtures only (made-up ids): no recorded VE-X response belongs in t
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from custom_components.voltello_vex import control_log, discovery, policy
 
@@ -23,7 +23,7 @@ INACTIVE = {"data": {"controlLogInfo": {"endPoints": [
 
 
 def _at(stamp: str) -> float:
-    return datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).timestamp()
+    return datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC).timestamp()
 
 
 NOW = _at("20260101T031200Z")          # a minute after ACTIVE's commands

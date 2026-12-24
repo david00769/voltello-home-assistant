@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from .const import CYCLE_S, STALE_S
@@ -41,7 +41,7 @@ def _in_force(entry: dict[str, Any], now: float) -> bool:
     taken as the two clocks disagreeing, and counts as recent; further ahead does not.
     """
     try:
-        start = datetime.strptime(str(entry.get("start")), "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+        start = datetime.strptime(str(entry.get("start")), "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
     except ValueError:
         return False
     return -CYCLE_S <= now - start.timestamp() <= STALE_S
